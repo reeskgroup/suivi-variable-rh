@@ -25,6 +25,7 @@
         padding:8px 13px;font-size:13px;cursor:pointer;transition:.15s}
   button.btn:hover{border-color:var(--accent);color:#fff}
   button.btn.ghost{background:transparent}
+  button.btn.primary{border-color:var(--accent);background:rgba(79,156,249,.12);color:#cfe4ff}
 
   /* Dashboard */
   .dash{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
@@ -63,7 +64,17 @@
   .qref{color:var(--muted);font-weight:500;font-size:11px;display:block}
   .over{color:var(--warn)}
 
-  /* bonuses */
+  /* inputs échéances */
+  .minp,.dinp{background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:6px;
+              padding:5px 7px;font-size:13px;font-variant-numeric:tabular-nums}
+  .minp{width:78px;text-align:right}
+  .dinp{color-scheme:dark}
+  select.selstat{background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:999px;
+                 padding:5px 10px;font-size:12.5px;cursor:pointer}
+  select.selstat.valide{border-color:var(--accent);color:#cfe4ff}
+  select.selstat.paye{border-color:var(--ok);color:#bff3da}
+
+  /* primes */
   .bon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .bon{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
   .bon .m{font-size:12px;color:var(--muted)}
@@ -78,9 +89,8 @@
   .tl .col{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
   .tl .col .barv{width:70%;max-width:34px;background:linear-gradient(180deg,var(--accent),var(--accent2));
                  border-radius:5px 5px 0 0;min-height:2px;transition:.2s}
-  .tl .col.pay .barv{background:linear-gradient(180deg,var(--accent),var(--accent2))}
   .tl .col .amt{font-size:11px;font-variant-numeric:tabular-nums;font-weight:600}
-  .tl .col .mn{font-size:10.5px;color:var(--muted);writing-mode:horizontal-tb}
+  .tl .col .mn{font-size:10.5px;color:var(--muted)}
   .tl .col .amt.zero{color:#54616f;font-weight:400}
   .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:12px}
   .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -106,6 +116,9 @@
       </div>
     </div>
     <div class="actions">
+      <button class="btn primary" onclick="exportData()">⬇︎ Exporter la sauvegarde</button>
+      <button class="btn ghost" onclick="document.getElementById('imp').click()">⬆︎ Importer</button>
+      <input type="file" id="imp" accept="application/json" style="display:none" onchange="importData(this)">
       <button class="btn ghost" onclick="window.print()">Imprimer / PDF</button>
       <button class="btn ghost" id="resetBtn">Réinitialiser</button>
     </div>
@@ -119,6 +132,11 @@
       <div class="bar"><span id="dBar" style="width:0%"></span></div>
     </div>
     <div class="card">
+      <div class="k">Variable validé</div>
+      <div class="v" style="color:var(--accent)"><span id="dValide">0</span><small> €</small></div>
+      <div class="sub" style="margin-top:8px">Figé aux points d'avancement</div>
+    </div>
+    <div class="card">
       <div class="k">Primes individuelles</div>
       <div class="v"><span id="dBon">0</span><small> €</small></div>
       <div class="sub" style="margin-top:8px">Cooptation + avis Google</div>
@@ -126,12 +144,7 @@
     <div class="card">
       <div class="k">Total brut 2026</div>
       <div class="v" style="color:var(--accent2)"><span id="dTot">0</span><small> €</small></div>
-      <div class="sub" style="margin-top:8px">Variable + primes</div>
-    </div>
-    <div class="card">
-      <div class="k">Taux d'atteinte</div>
-      <div class="v"><span id="dPct">0</span><small> %</small></div>
-      <div class="sub" style="margin-top:8px">du variable annuel max</div>
+      <div class="sub" style="margin-top:8px">Variable acquis + primes</div>
     </div>
   </div>
 
@@ -167,6 +180,34 @@
     </table>
   </section>
 
+  <!-- ECHEANCES -->
+  <section>
+    <h2>💶 Échéances trimestrielles &amp; versements</h2>
+    <p class="hint">À l'issue de chaque point d'avancement, passez l'échéance en <b>Validé</b>&nbsp;: le montant acquis est alors figé en
+       <b>montant validé</b> (ajustable). La <b>date de paiement</b> est pré-remplie selon le calendrier contractuel et reste modifiable.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Trimestre</th>
+          <th>Point d'avancement</th>
+          <th class="num">Montant acquis</th>
+          <th class="num">Montant validé</th>
+          <th>Date de paiement</th>
+          <th>Statut</th>
+        </tr>
+      </thead>
+      <tbody id="echBody"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2">Total</td>
+          <td class="num"><span id="echAcq">0</span></td>
+          <td class="num"><span id="echVal">0</span></td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+
   <!-- PRIMES -->
   <section>
     <h2>⭐ Primes individuelles (en sus)</h2>
@@ -178,8 +219,8 @@
   <!-- TIMELINE -->
   <section>
     <h2>📅 Variable versé par mois</h2>
-    <p class="hint">Les échéances trimestrielles sont versées sur la paie du mois suivant le point d'avancement
-       (T1→avril, T2→juillet, T3→octobre, T4→janvier 2027). Les primes sont versées le mois suivant leur validation.</p>
+    <p class="hint">Chaque échéance trimestrielle est placée sur son mois de <b>date de paiement</b> (montant validé si l'échéance est validée,
+       sinon montant acquis projeté). Les primes sont versées le mois suivant leur validation.</p>
     <div class="tl" id="timeline"></div>
     <div class="legend">
       <span><i style="background:var(--accent2)"></i> Mois de versement</span>
@@ -189,7 +230,8 @@
   </section>
 
   <div class="foot">
-    Données enregistrées localement dans ce navigateur (aucun envoi externe). · Source&nbsp;: Avenant n°1 au contrat de travail (2026).<br>
+    Sauvegarde automatique dans ce navigateur (localStorage, aucun envoi externe). Utilisez <b>Exporter la sauvegarde</b> pour
+    conserver un fichier transférable et <b>Importer</b> pour le restaurer. · Source&nbsp;: Avenant n°1 au contrat de travail (2026).<br>
     Le plafond de 625&nbsp;€/trimestre est le quart théorique du variable annuel&nbsp;; l'acquis réel suit l'atteinte des objectifs.
   </div>
 </div>
@@ -212,18 +254,33 @@ const OBJECTIFS = [
 ];
 
 const MOIS = ["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Aoû","Sep","Oct","Nov","Déc","Jan 27"];
-// Mois de versement de chaque trimestre (index dans MOIS) : T1→Avril(3), T2→Juillet(6), T3→Octobre(9), T4→Janvier27(12)
+const POINTS = ["Mars 2026","Juin 2026","Septembre 2026","Décembre 2026"];
+// Dates de paiement contractuelles par défaut : T1→avril, T2→juillet, T3→octobre, T4→janvier 2027
+const DATES_DEFAUT = ["2026-04-25","2026-07-25","2026-10-25","2027-01-25"];
 const Q_PAYMONTH = [3,6,9,12];
 
+let LAST_QTOT = [0,0,0,0];      // montants acquis par trimestre (recalculés à chaque rendu)
 let state = load();
 
-function load(){
-  try{ const s = JSON.parse(localStorage.getItem(STORE)); if(s && s.cells) return s; }catch(e){}
+function defaults(){
   const cells = {};
   OBJECTIFS.forEach(o=>o.q.forEach((m,qi)=>{ if(m>0) cells[o.id+'_'+qi]=0; }));
-  const bonus = {}; // par mois index 0..12 : {coopt, google}
-  for(let i=0;i<13;i++) bonus[i] = {coopt:0, google:0};
-  return {cells, bonus};
+  const bonus = {}; for(let i=0;i<13;i++) bonus[i] = {coopt:0, google:0};
+  const echeances = {};
+  for(let qi=0;qi<4;qi++) echeances[qi] = {statut:'attente', montantValide:null, datePaiement:DATES_DEFAUT[qi]};
+  return {cells, bonus, echeances};
+}
+function normalize(s){
+  const d = defaults();
+  if(!s || typeof s!=='object') return d;
+  return {
+    cells:     Object.assign(d.cells, s.cells||{}),
+    bonus:     Object.assign(d.bonus, s.bonus||{}),
+    echeances: Object.assign(d.echeances, s.echeances||{}),
+  };
+}
+function load(){
+  try{ return normalize(JSON.parse(localStorage.getItem(STORE))); }catch(e){ return defaults(); }
 }
 function save(){ localStorage.setItem(STORE, JSON.stringify(state)); }
 const eur = n => (Math.round(n*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:2});
@@ -236,6 +293,15 @@ function cycle(key){
   const idx = STATUS.indexOf(cur);
   state.cells[key] = STATUS[(idx+1)%STATUS.length];
   save(); render();
+}
+
+function dateToIndex(d, qi){
+  if(!d) return Q_PAYMONTH[qi];
+  const p = d.split('-').map(Number); const y=p[0], m=p[1];
+  if(!y||!m) return Q_PAYMONTH[qi];
+  if(y<2026) return 0;
+  if(y===2026) return Math.min(11, Math.max(0, m-1));
+  return 12; // 2027 et au-delà → colonne « Jan 27 »
 }
 
 function render(){
@@ -259,12 +325,39 @@ function render(){
     acquired += rowAcq;
     tr.innerHTML = cells; body.appendChild(tr);
   });
+  LAST_QTOT = qtot;
   qtot.forEach((v,i)=>{
     const el=document.getElementById('qt'+(i+1));
     el.textContent = eur(v)+' €';
     el.classList.toggle('over', v>625);
   });
   document.getElementById('qtAll').textContent = eur(acquired)+' €';
+
+  // --- échéances ---
+  const echB = document.getElementById('echBody'); echB.innerHTML='';
+  let totValide=0;
+  qtot.forEach((acq,qi)=>{
+    const e = state.echeances[qi];
+    const validated = e.statut!=='attente';
+    const mv = (e.montantValide!=null) ? e.montantValide : (validated ? acq : null);
+    if(validated) totValide += (mv||0);
+    const mvCell = validated
+      ? `<input class="minp" type="text" value="${mv!=null?eur(mv):''}" onchange="setEchMontant(${qi},this.value)"> €`
+      : `<span style="color:var(--muted)">—</span>`;
+    const sel = `<select class="selstat ${e.statut}" onchange="setEchStatut(${qi},this.value)">
+        <option value="attente" ${e.statut==='attente'?'selected':''}>En attente</option>
+        <option value="valide"  ${e.statut==='valide' ?'selected':''}>Validé</option>
+        <option value="paye"    ${e.statut==='paye'   ?'selected':''}>Payé</option></select>`;
+    echB.innerHTML += `<tr>
+      <td><b>T${qi+1}</b></td>
+      <td style="color:var(--muted)">Point ${POINTS[qi]}</td>
+      <td class="num">${eur(acq)} €</td>
+      <td class="num">${mvCell}</td>
+      <td><input class="dinp" type="date" value="${e.datePaiement}" onchange="setEchDate(${qi},this.value)"></td>
+      <td>${sel}</td></tr>`;
+  });
+  document.getElementById('echAcq').textContent = eur(qtot.reduce((a,b)=>a+b,0))+' €';
+  document.getElementById('echVal').textContent = eur(totValide)+' €';
 
   // --- primes ---
   const bg = document.getElementById('bonGrid'); bg.innerHTML='';
@@ -285,15 +378,18 @@ function render(){
   const pct = Math.round(acquired/2500*100);
   document.getElementById('dAcq').textContent = eur(acquired);
   document.getElementById('dBar').style.width = Math.min(100,pct)+'%';
+  document.getElementById('dValide').textContent = eur(totValide);
   document.getElementById('dBon').textContent = eur(bonusTotal);
   document.getElementById('dTot').textContent = eur(acquired+bonusTotal);
-  document.getElementById('dPct').textContent = pct;
 
   // --- timeline (versement par mois) ---
   const pay = new Array(13).fill(0);
-  // échéances trimestrielles
-  qtot.forEach((v,qi)=> pay[Q_PAYMONTH[qi]] += v);
-  // primes : validées au mois i → versées au mois i+1
+  qtot.forEach((acq,qi)=>{
+    const e = state.echeances[qi];
+    const validated = e.statut!=='attente';
+    const amt = validated ? ((e.montantValide!=null)?e.montantValide:acq) : acq;
+    pay[dateToIndex(e.datePaiement, qi)] += amt;
+  });
   for(let i=0;i<13;i++){
     const t = state.bonus[i].coopt*100 + state.bonus[i].google*50;
     if(t>0 && i+1<=12) pay[i+1]+=t;
@@ -302,7 +398,7 @@ function render(){
   const tl = document.getElementById('timeline'); tl.innerHTML='';
   pay.forEach((v,i)=>{
     const h = v>0 ? Math.max(6, Math.round(v/max*130)) : 2;
-    const col=document.createElement('div'); col.className='col'+(v>0?' pay':'');
+    const col=document.createElement('div'); col.className='col';
     col.innerHTML = `<div class="amt ${v>0?'':'zero'}">${v>0?eur(v):'·'}</div>
                      <div class="barv" style="height:${h}px"></div>
                      <div class="mn">${MOIS[i]}</div>`;
@@ -312,10 +408,47 @@ function render(){
 }
 
 function setBon(i,k,val){ state.bonus[i][k]=Math.max(0,parseInt(val)||0); save(); render(); }
+function setEchStatut(qi,val){
+  const e = state.echeances[qi]; e.statut = val;
+  if(val!=='attente' && (e.montantValide===null || e.montantValide===undefined)){
+    e.montantValide = Math.round(LAST_QTOT[qi]*100)/100;   // fige le montant acquis au moment de la validation
+  }
+  if(val==='attente') e.montantValide = null;
+  save(); render();
+}
+function setEchMontant(qi,val){
+  const n = parseFloat(String(val).replace(/\s/g,'').replace(',','.'));
+  state.echeances[qi].montantValide = isNaN(n) ? null : Math.max(0,n);
+  save(); render();
+}
+function setEchDate(qi,val){ state.echeances[qi].datePaiement = val || DATES_DEFAUT[qi]; save(); render(); }
+
+function exportData(){
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sauvegarde-variable-rh-2026.json';
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function importData(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    try{ state = normalize(JSON.parse(e.target.result)); save(); render(); alert('Sauvegarde importée ✓'); }
+    catch(err){ alert('Fichier de sauvegarde invalide.'); }
+    input.value='';
+  };
+  r.readAsText(f);
+}
+
 window.cycle=cycle; window.setBon=setBon;
+window.setEchStatut=setEchStatut; window.setEchMontant=setEchMontant; window.setEchDate=setEchDate;
+window.exportData=exportData; window.importData=importData;
 
 document.getElementById('resetBtn').onclick=()=>{
-  if(confirm("Réinitialiser tout le suivi 2026 ?")){ localStorage.removeItem(STORE); state=load(); render(); }
+  if(confirm("Réinitialiser tout le suivi 2026 ? (pensez à exporter une sauvegarde avant)")){
+    localStorage.removeItem(STORE); state=defaults(); render();
+  }
 };
 
 render();
